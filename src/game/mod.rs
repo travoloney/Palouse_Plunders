@@ -35,6 +35,11 @@ impl Game {
         self.player.position
     }
 
+    pub fn player_touching_enemy(&self) -> bool {
+        self.enemies
+            .overlaps_circle(self.player.position, PLAYER_RADIUS)
+    }
+
     pub fn elapsed(&self) -> f32 {
         self.elapsed
     }

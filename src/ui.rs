@@ -1,4 +1,4 @@
-use crate::game::{enemy::EnemyKind, Game, Projectile, Screen, PLAYER_RADIUS};
+use crate::game::{Game, PLAYER_RADIUS, Projectile, Screen, enemy::EnemyKind};
 use macroquad::prelude::*;
 
 pub fn draw(game: &Game) {
@@ -37,7 +37,12 @@ pub fn draw(game: &Game) {
                 draw_circle(shot.position.x, shot.position.y, Projectile::RADIUS, YELLOW);
             }
             let player = game.player_position();
-            draw_circle_lines(player.x, player.y, PLAYER_RADIUS, 3.0, SKYBLUE);
+            let player_color = if game.player_touching_enemy() {
+                RED
+            } else {
+                SKYBLUE
+            };
+            draw_circle_lines(player.x, player.y, PLAYER_RADIUS, 3.0, player_color);
             let timer = format!("Survived: {:.1}s", game.elapsed());
             draw_text(&timer, 20.0, 32.0, 24.0, WHITE);
             let count = format!(

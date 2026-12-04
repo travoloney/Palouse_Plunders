@@ -154,6 +154,13 @@ impl EnemyField {
         &self.active
     }
 
+    pub fn overlaps_circle(&self, position: Vec2, radius: f32) -> bool {
+        self.active.iter().any(|enemy| {
+            let reach = radius + enemy.kind().radius();
+            position.distance_squared(enemy.position()) <= reach * reach
+        })
+    }
+
     /// Applies a non-piercing hit to the closest overlapping enemy at a
     /// projectile's current position. A projectile system should discard the
     /// projectile on Hit and keep it on Miss.
@@ -240,6 +247,28 @@ impl EnemyField {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn player_collision_handles_empty_field_and_crawler_contact() {
+        let mut field = EnemyField::default();
+        let radius = crate::game::PLAYER_RADIUS;
+        assert!(!field.overlaps_circle(Vec2::ZERO, radius));
+        field.active.push(Box::new(Crawler::new(Vec2::ZERO)));
+        assert!(field.overlaps_circle(Vec2::ZERO, radius));
+        assert!(field.overlaps_circle(vec2(24.0, 0.0), radius));
+        assert!(!field.overlaps_circle(vec2(24.1, 0.0), radius));
+    }
+
+    #[test]
+    fn player_collision_uses_each_enemy_radius_and_checks_all_enemies() {
+        let mut field = EnemyField::default();
+        let radius = crate::game::PLAYER_RADIUS;
+        field.active.push(Box::new(Crawler::new(vec2(100.0, 0.0))));
+        field.active.push(Box::new(Jackrabbit::new(Vec2::ZERO)));
+        assert!(field.overlaps_circle(vec2(20.0, 0.0), radius));
+        assert!(!field.overlaps_circle(vec2(20.1, 0.0), radius));
+        assert!(field.overlaps_circle(vec2(100.0, 0.0), radius));
+    }
 
     #[test]
     fn spawns_at_intervals_outside_each_edge() {
