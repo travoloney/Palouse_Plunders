@@ -26,6 +26,7 @@ impl Player {
     pub(super) const MAX_HEALTH: u16 = 100;
     const CONTACT_DAMAGE: u16 = 10;
     const DAMAGE_INTERVAL: f32 = 1.0;
+    const INVINCIBLE: bool = false;
 
     pub(super) fn health(&self) -> u16 {
         self.health
@@ -34,7 +35,9 @@ impl Player {
     pub(super) fn update_contact(&mut self, touching_enemy: bool, seconds: f32) {
         self.damage_cooldown = (self.damage_cooldown - seconds).max(0.0);
         if touching_enemy && self.damage_cooldown == 0.0 && self.health > 0 {
-            self.health = self.health.saturating_sub(Self::CONTACT_DAMAGE);
+            if !Self::INVINCIBLE {
+                self.health = self.health.saturating_sub(Self::CONTACT_DAMAGE);
+            }
             self.damage_cooldown = Self::DAMAGE_INTERVAL;
         }
     }
@@ -48,7 +51,9 @@ impl Player {
         if self.damage_cooldown > 0.0 || self.health == 0 {
             return;
         }
-        self.health = self.health.saturating_sub(hit.damage);
+        if !Self::INVINCIBLE {
+            self.health = self.health.saturating_sub(hit.damage);
+        }
         self.damage_cooldown = Self::DAMAGE_INTERVAL;
         self.slow_left = self.slow_left.max(hit.slow);
         let inset = (arena * 0.5).min(Vec2::splat(super::PLAYER_RADIUS));

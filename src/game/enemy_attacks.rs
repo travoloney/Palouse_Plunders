@@ -1,7 +1,7 @@
 use super::{PLAYER_RADIUS, enemy::EnemyKind, environment::Scenery};
 use macroquad::prelude::{Vec2, vec2};
 
-const MAX_SHOTS: usize = 160;
+pub (super) const MAX_SHOTS: usize = 160;
 
 #[derive(Debug, Clone, Copy)]
 pub struct EnemyHit {

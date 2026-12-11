@@ -152,6 +152,7 @@ impl Game {
         let gained_levels = self.level_progress().0 - previous_level;
         if gained_levels > 0 {
             self.pending_upgrades += gained_levels;
+            self.pending_sfx.push(audio::Sfx::LevelUp);
             self.screen = Screen::UpgradeSelection;
         }
     }
@@ -302,6 +303,7 @@ impl Game {
                 let collected = self
                     .enemies
                     .collect_experience(player_position, PLAYER_RADIUS);
+                self.pending_sfx.extend(self.enemies.drain_sfx());
                 self.gain_experience(collected);
                 if self.screen == Screen::UpgradeSelection {
                     return true;

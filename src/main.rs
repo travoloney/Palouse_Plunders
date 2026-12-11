@@ -16,6 +16,7 @@ use macroquad::prelude::*;
 
 #[macroquad::main("Palouse Plunders")]
 async fn main() {
+<<<<<<< HEAD
     ui::load_palouse_fonts();
     if let Ok(now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
         macroquad::rand::srand(now.as_nanos() as u64);
@@ -27,6 +28,10 @@ async fn main() {
         ui::release_palouse_fonts();
         return;
     }
+=======
+    next_frame().await;
+    
+>>>>>>> origin/main
     let mut game = Game::default();
     game.select_companion(game::CompanionKind::Fox);
     let mut world = WorldMap::new(game::stage::Stage::Fields);
