@@ -1,6 +1,6 @@
 [package]
 name = "Palouse_Plunders"
-version = "0.1.0"
+version = "0.2.7"
 edition = "2024"
 
 [dependencies]
@@ -12,3 +12,9 @@ opt-level = 3
 
 [profile.dev.package.quad-snd]
 opt-level = 3
+<<<<<<< HEAD
+
+[profile.release]
+strip = "symbols"
+=======
+>>>>>>> origin/main
