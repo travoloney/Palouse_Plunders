@@ -1,0 +1,111 @@
+name: Windows installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'assets/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.cargo/**'
+      - '.github/workflows/windows-installer.yml'
+permissions:
+  contents: write
+concurrency:
+  group: windows-installer
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    env:
+      RUSTFLAGS: '-C target-feature=+crt-static'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add x86_64-pc-windows-msvc
+          cargo test --release --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
+          cargo build --release --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          New-Item -ItemType Directory -Force package,dist | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release/Palouse_Plunders.exe package/
+          Copy-Item assets package/ -Recurse
+          if (!(Test-Path package/assets/audio/bgm.ogg)) { throw 'Audio assets missing' }
+      - name: Build Windows setup executable
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          }
+          $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          @"
+          [Setup]
+          AppId=PalousePlunders.WSU
+          AppName=Palouse Plunders
+          AppVersion=$version
+          AppPublisher=Palouse Plunders Team
+          DefaultDirName={localappdata}\Palouse Plunders
+          DefaultGroupName=Palouse Plunders
+          DisableProgramGroupPage=yes
+          PrivilegesRequired=lowest
+          ArchitecturesAllowed=x64compatible
+          ArchitecturesInstallIn64BitMode=x64compatible
+          OutputDir=dist
+          OutputBaseFilename=Palouse-Plunders-Setup
+          Compression=lzma2
+          SolidCompression=yes
+          WizardStyle=modern
+          UninstallDisplayIcon={app}\Palouse_Plunders.exe
+          CloseApplications=yes
+          [Files]
+          Source: "package\Palouse_Plunders.exe"; DestDir: "{app}"; Flags: ignoreversion
+          Source: "package\assets\*"; DestDir: "{app}\assets"; Flags: ignoreversion recursesubdirs createallsubdirs
+          [Icons]
+          Name: "{userprograms}\Palouse Plunders"; Filename: "{app}\Palouse_Plunders.exe"; WorkingDir: "{app}"
+          Name: "{userdesktop}\Palouse Plunders"; Filename: "{app}\Palouse_Plunders.exe"; WorkingDir: "{app}"
+          [Run]
+          Filename: "{app}\Palouse_Plunders.exe"; Description: "Play Palouse Plunders"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
+          "@ | Set-Content -Path installer.iss -Encoding utf8
+          & $iscc installer.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
+      - name: Verify installer and audio assets
+        shell: pwsh
+        run: |
+          $destination = Join-Path $env:RUNNER_TEMP 'PalouseInstallTest'
+          $p = Start-Process -FilePath (Resolve-Path dist/Palouse-Plunders-Setup.exe) -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$destination`"") -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installer exit code $($p.ExitCode)" }
+          if (!(Test-Path "$destination/Palouse_Plunders.exe")) { throw 'Executable missing' }
+          foreach ($f in Get-ChildItem package/assets/audio -File) {
+            $installed = Join-Path "$destination/assets/audio" $f.Name
+            if (!(Test-Path $installed)) { throw "Missing audio: $($f.Name)" }
+            if ((Get-FileHash $installed).Hash -ne (Get-FileHash $f.FullName).Hash) { throw "Audio hash mismatch: $($f.Name)" }
+          }
+          (Get-FileHash dist/Palouse-Plunders-Setup.exe -Algorithm SHA256).Hash.ToLower() + '  Palouse-Plunders-Setup.exe' | Set-Content dist/SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Palouse-Plunders-Windows-Installer
+          path: dist/
+          if-no-files-found: error
+      - name: Publish installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "windows-$($env:GITHUB_SHA.Substring(0,12))"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag dist/Palouse-Plunders-Setup.exe dist/SHA256.txt --clobber
+            if ($LASTEXITCODE -ne 0) { throw 'Release upload failed' }
+            gh release edit $tag --latest
+          } else {
+            gh release create $tag dist/Palouse-Plunders-Setup.exe dist/SHA256.txt --target $env:GITHUB_SHA --title "Palouse Plunders Windows Installer" --notes "Windows x64 installer with game and audio assets. No Rust or compiler required. Unsigned installer. Source commit: $env:GITHUB_SHA." --latest
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Release publish failed' }
