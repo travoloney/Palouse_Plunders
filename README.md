@@ -1,4 +1,5 @@
 # Palouse Plunders
+[![DOWNLOAD GAME](https://img.shields.io/badge/DOWNLOAD%20GAME-WINDOWS-red?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/travoloney/Palouse_Plunders/releases/latest)
 
 CptS 355 — Washington State University. A top-down survival game written in Rust using Macroquad. Explore three Pullman-inspired maps, survive waves, defeat bosses, collect experience and upgrade your loadout.
 
